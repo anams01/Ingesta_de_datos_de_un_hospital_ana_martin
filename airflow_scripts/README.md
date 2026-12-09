@@ -46,6 +46,37 @@ stream_bronze → stream_silver → stream_gold → existe_tabla_scd1 → stream
 Cada cinco minutos. La comprobación de la tabla SCD1 evita que falte el lado
 batch del `join` y la tarea muera con `PATH_NOT_FOUND`.
 
+### hospital_sensor_cdc
+
+```
+SQL Server CDC -> sensor_01_bronze -> sensor_02_silver -> sensor_03_gold
+```
+
+Cada cinco minutos lee el intervalo de LSN nuevo de `cdc.dbo_sensor_readings_CT`.
+Bronze deduplica por LSN/secuencia/operación y confirma su watermark después de
+escribir en Delta. Silver mantiene el estado actual por `reading_id`, aplica
+inserciones/actualizaciones y elimina las filas que llegan como DELETE. Gold
+recalcula las medias diarias y la lista de pulsos anómalos desde Silver.
+
+El driver JDBC de SQL Server ya está en las imágenes Spark. Airflow usa
+`sqlserver:1433`; configura `MSSQL_SA_PASSWORD` como variable de entorno o en
+el `.env` de Docker Compose para compartir la contraseña de SQL Server con los
+jobs. `init_sqlserver.sql` habilita CDC y carga las siete lecturas de ejemplo
+una sola vez.
+
+Desde `docker-compose/`, instala y arranca los DAGs:
+
+```bash
+make load-dags
+make run
+docker compose exec airflow-scheduler airflow dags list-import-errors
+docker compose exec airflow-scheduler airflow dags trigger hospital_sensor_cdc
+```
+
+Las capas Delta quedan en `bronze/sensor_readings_cdc`,
+`silver/sensor_readings`, `gold/sensor_readings_daily` y
+`gold/sensor_readings_alerts`, dentro del bucket `hospital`.
+
 ## Qué cambia respecto a los notebooks
 
 **Las tareas no comparten memoria.** En el notebook, silver usaba el

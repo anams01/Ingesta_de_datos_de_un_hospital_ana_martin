@@ -109,15 +109,17 @@ make run
 `make load-dags` copia los DAGs y sus jobs al entorno, y `make run` lo arranca y los
 registra en Airflow.
 
-Hay dos DAGs. Actívalos con el interruptor que tienen en la lista de Airflow:
+Hay tres DAGs. Actívalos con el interruptor que tienen en la lista de Airflow:
 
 | DAG | Qué hace | Cuándo se ejecuta |
 |---|---|---|
 | `hospital_batch_medallion` | Procesa los CSV nuevos y actualiza el estado de cada paciente | Cada hora |
 | `hospital_streaming_micro_batch` | Procesa los sensores y genera alertas | Cada 5 minutos |
+| `hospital_sensor_cdc` | Lee `sensor_readings` desde SQL Server CDC y actualiza Delta Bronze/Silver/Gold | Cada 5 minutos |
 
-Para no esperar, pulsa el botón de lanzar (▶) en cada DAG. Lanza primero el batch: las
-alertas necesitan el estado de los pacientes que genera.
+Para no esperar, pulsa el botón de lanzar (▶) en el DAG que quieras ejecutar. El
+pipeline de alertas de Kafka necesita que el DAG batch haya generado antes el
+estado de pacientes; el pipeline CDC de `sensor_readings` es independiente.
 
 El resultado se ve en la consola de MinIO, dentro del bucket `hospital`.
 
